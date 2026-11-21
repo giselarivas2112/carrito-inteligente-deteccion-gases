@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdm0126.smartair.R
 import com.pdm0126.smartair.ui.AppColors
 import com.pdm0126.smartair.view.components.AppButton
@@ -42,15 +45,20 @@ import com.pdm0126.smartair.view.components.AuthBackground
 import com.pdm0126.smartair.view.components.AuthLink
 import com.pdm0126.smartair.view.components.AuthTextField
 import com.pdm0126.smartair.view.components.InfoCard
+import com.pdm0126.smartair.viewmodel.AuthViewModel
 
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
-    navigateToRegister: () -> Unit
+    navigateToRegister: () -> Unit,
+    authViewModel: AuthViewModel = viewModel()
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    val uiState by authViewModel.uiState.collectAsState()
+
+    // Al entrar a la pantalla se borra cualquier error anterior
+    LaunchedEffect(Unit) { authViewModel.clearError() }
 
     Box(
         modifier = Modifier
@@ -111,7 +119,7 @@ fun LoginScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     AuthTextField(
                         value = email,
-                        onValueChange = { email = it; error = null },
+                        onValueChange = { email = it; authViewModel.clearError() },
                         label = "Correo electrónico",
                         icon = Icons.Filled.Email,
                         keyboardType = KeyboardType.Email
@@ -119,13 +127,13 @@ fun LoginScreen(
 
                     AuthTextField(
                         value = password,
-                        onValueChange = { password = it; error = null },
+                        onValueChange = { password = it; authViewModel.clearError() },
                         label = "Contraseña",
                         icon = Icons.Filled.Lock,
                         isPassword = true
                     )
 
-                    error?.let {
+                    uiState.errorMessage?.let {
                         Text(
                             text = it,
                             style = MaterialTheme.typography.bodySmall,
@@ -139,13 +147,15 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             AppButton(
-                text = "Iniciar sesión",
+                text = if (uiState.isLoading) "Entrando..." else "Iniciar sesión",
                 onClick = {
-                    // Por ahora solo valida que no estén vacíos; aquí va la autenticación real
-                    if (email.isBlank() || password.isBlank()) {
-                        error = "Completa tu correo y contraseña."
-                    } else {
-                        onLoginSuccess()
+                    // Mientras carga, se ignoran los toques para no enviar dos veces
+                    if (!uiState.isLoading) {
+                        authViewModel.login(
+                            email = email,
+                            password = password,
+                            onSuccess = onLoginSuccess
+                        )
                     }
                 },
                 modifier = Modifier
@@ -154,6 +164,15 @@ fun LoginScreen(
                 containerColor = Color(0xFFF26B4F),
                 contentColor = Color.White
             )
+
+            if (uiState.isLoading) {
+                Text(
+                    text = "Conectando con el servidor, puede tardar un momento...",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = AppColors.Ink
+                )
+            }
 
             AuthLink(
                 text = "¿No tienes cuenta?",

@@ -1,5 +1,5 @@
 package com.pdm0126.smartair.view.screens.Report
-
+/*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -515,4 +515,4 @@ private fun ReportDetail(
       color = AppColors.Ink
     )
   }
-}
+}*/

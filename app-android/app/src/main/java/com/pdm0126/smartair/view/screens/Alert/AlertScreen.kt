@@ -30,7 +30,7 @@ import com.pdm0126.smartair.view.components.StatusPill
 
 @Composable
 fun AlertScreen(
-  navigateToReport: () -> Unit,
+  //navigateToReport: () -> Unit,
   navigateBack: () -> Unit
 ) {
 
@@ -196,7 +196,7 @@ fun AlertScreen(
       containerColor = AppColors.Cream,
       contentColor = AppColors.Ink
     )
-
+/*
     AppButton(
       text = "Ver reporte",
       onClick = navigateToReport,
@@ -204,7 +204,7 @@ fun AlertScreen(
       containerColor = Color.White,
       contentColor = AppColors.Danger
     )
-
+*/
     AppButton(
       text = "Volver",
       onClick = navigateBack,

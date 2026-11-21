@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.pdm0126.smartair.ui.AppColors
-import com.pdm0126.smartair.utils.toFraction
+//import com.pdm0126.smartair.utils.toFraction
 
 
 @Composable
@@ -33,7 +33,7 @@ fun MiniBarChart(
       Box(
         modifier = Modifier
           .weight(1f)
-          .fillMaxHeight(value.toFraction())
+          //.fillMaxHeight(value.toFraction())
           .clip(RoundedCornerShape(4.dp))
           .background(AppColors.Blue)
       )

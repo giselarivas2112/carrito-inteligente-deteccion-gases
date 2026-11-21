@@ -25,6 +25,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,24 +38,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdm0126.smartair.ui.AppColors
 import com.pdm0126.smartair.view.components.AppButton
 import com.pdm0126.smartair.view.components.AuthBackground
 import com.pdm0126.smartair.view.components.AuthLink
 import com.pdm0126.smartair.view.components.AuthTextField
 import com.pdm0126.smartair.view.components.InfoCard
+import com.pdm0126.smartair.viewmodel.AuthViewModel
 
 @Composable
 fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     navigateBack: () -> Unit,
-    navigateToLogin: () -> Unit
+    navigateToLogin: () -> Unit,
+    authViewModel: AuthViewModel = viewModel()
 ) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    val uiState by authViewModel.uiState.collectAsState()
+
+    // Al entrar a la pantalla se borra cualquier error anterior
+    LaunchedEffect(Unit) { authViewModel.clearError() }
 
     Box(
         modifier = Modifier
@@ -112,14 +120,14 @@ fun RegisterScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     AuthTextField(
                         value = name,
-                        onValueChange = { name = it; error = null },
+                        onValueChange = { name = it; authViewModel.clearError() },
                         label = "Nombre",
                         icon = Icons.Filled.Person
                     )
 
                     AuthTextField(
                         value = email,
-                        onValueChange = { email = it; error = null },
+                        onValueChange = { email = it; authViewModel.clearError() },
                         label = "Correo electrónico",
                         icon = Icons.Filled.Email,
                         keyboardType = KeyboardType.Email
@@ -127,7 +135,7 @@ fun RegisterScreen(
 
                     AuthTextField(
                         value = password,
-                        onValueChange = { password = it; error = null },
+                        onValueChange = { password = it; authViewModel.clearError() },
                         label = "Contraseña",
                         icon = Icons.Filled.Lock,
                         isPassword = true
@@ -135,13 +143,13 @@ fun RegisterScreen(
 
                     AuthTextField(
                         value = confirm,
-                        onValueChange = { confirm = it; error = null },
+                        onValueChange = { confirm = it; authViewModel.clearError() },
                         label = "Confirmar contraseña",
                         icon = Icons.Filled.Lock,
                         isPassword = true
                     )
 
-                    error?.let {
+                    uiState.errorMessage?.let {
                         Text(
                             text = it,
                             style = MaterialTheme.typography.bodySmall,
@@ -155,22 +163,18 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             AppButton(
-                text = "Crear cuenta",
+                text = if (uiState.isLoading) "Creando cuenta..." else "Crear cuenta",
                 onClick = {
-                    // Validaciones básicas; aquí va el registro real
-                    error = when {
-                        name.isBlank() || email.isBlank() || password.isBlank() || confirm.isBlank() ->
-                            "Completa todos los campos."
-                        !email.contains("@") ->
-                            "Escribe un correo válido."
-                        password.length < 6 ->
-                            "La contraseña debe tener al menos 6 caracteres."
-                        password != confirm ->
-                            "Las contraseñas no coinciden."
-                        else -> null
+                    // Las validaciones y el registro real viven en AuthViewModel
+                    if (!uiState.isLoading) {
+                        authViewModel.register(
+                            name = name,
+                            email = email,
+                            password = password,
+                            confirmPassword = confirm,
+                            onSuccess = onRegisterSuccess
+                        )
                     }
-
-                    if (error == null) onRegisterSuccess()
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,6 +182,16 @@ fun RegisterScreen(
                 containerColor = Color(0xFFF26B4F),
                 contentColor = Color.White
             )
+
+            if (uiState.isLoading) {
+                Text(
+                    text = "Conectando con el servidor, puede tardar un momento...",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = AppColors.Ink,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             AuthLink(
                 text = "¿Ya tienes cuenta?",

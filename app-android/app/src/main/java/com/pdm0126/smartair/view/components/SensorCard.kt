@@ -1,5 +1,5 @@
 package com.pdm0126.smartair.view.components
-
+/*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -27,3 +27,4 @@ fun SensorCard(
     LevelBar(fraction = value.toFraction(), color = barColor)
   }
 }
+*/

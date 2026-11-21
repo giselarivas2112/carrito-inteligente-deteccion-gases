@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.pdm0126.smartair.model.CarCommand
+//import com.pdm0126.smartair.model.CarCommand
 import com.pdm0126.smartair.ui.AppColors
 
 
@@ -48,8 +48,8 @@ private fun DirectionButton(
 }
 
 @Composable
-fun DirectionPad(onCommand: (CarCommand) -> Unit) {
-  Column(
+fun DirectionPad(onCommand: (/*CarCommand*/) -> Unit) {
+  /*Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(12.dp)
   ) {
@@ -71,5 +71,5 @@ fun DirectionPad(onCommand: (CarCommand) -> Unit) {
       DirectionButton(Icons.AutoMirrored.Filled.ArrowForward, "Derecha") { onCommand(CarCommand.RIGHT) }
     }
     DirectionButton(Icons.Filled.KeyboardArrowDown, "Atrás") { onCommand(CarCommand.BACK) }
-  }
+  }*/
 }

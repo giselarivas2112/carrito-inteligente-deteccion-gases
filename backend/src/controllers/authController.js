@@ -52,8 +52,7 @@ const register = async (req, res) => {
                 id: user.id,
                 email: user.email
             },
-            process.env.JWT_SECRET,
-            { expiresIn: '7d' }
+            process.env.JWT_SECRET
         );
 
         return res.status(201).json({
@@ -117,8 +116,7 @@ const login = async (req, res) => {
                 id: user.id,
                 email: user.email
             },
-            process.env.JWT_SECRET,
-            { expiresIn: '7d' }
+            process.env.JWT_SECRET
         );
 
         return res.json({

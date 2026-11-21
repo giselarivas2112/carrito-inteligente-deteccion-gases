@@ -28,6 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,18 +42,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.pdm0126.smartair.navigation.Routes
 import com.pdm0126.smartair.ui.AppColors
-import com.pdm0126.smartair.utils.TOTAL_SEGMENTS
+//import com.pdm0126.smartair.utils.TOTAL_SEGMENTS
 import com.pdm0126.smartair.view.components.AppButton
 import com.pdm0126.smartair.view.components.InfoCard
 import com.pdm0126.smartair.view.components.LevelBar
-import com.pdm0126.smartair.view.components.RouteMap
+//import com.pdm0126.smartair.view.components.RouteMap
 import com.pdm0126.smartair.view.components.StatusPill
+import com.pdm0126.smartair.viewmodel.MqttViewModel
 
 private val Coral = Color(0xFFF26B4F)
 private val CoralLight = Color(0xFFFF8A6B)
 private val Cream = Color(0xFFFFF4E6)
+
+// Temporal: borrar cuando exista utils.TOTAL_SEGMENTS
+private const val TOTAL_SEGMENTS = 8
 
 // Borde inferior ondulado de la cabecera
 private val WaveShape = GenericShape { size, _ ->
@@ -71,11 +78,23 @@ private val WaveShape = GenericShape { size, _ ->
 fun AutoRouteScreen(
   onTabClick: (Routes) -> Unit,
   navigateToAlert: () -> Unit,
-  viewModel: AutoRouteViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+  //viewModel: AutoRouteViewModel = composeViewModel(),
+  mqttViewModel: MqttViewModel = composeViewModel()
 ) {
+  // Conexión MQTT
+  LaunchedEffect(Unit) {
+    mqttViewModel.connect()
+  }
+
+  // Estados de conexión y sensores
+  val isConnected by mqttViewModel.isConnected.collectAsState()
+  val sensorReading by mqttViewModel.sensorReading.collectAsState()
 
   // Estado de ejemplo
   var finished by remember { mutableStateOf(false) }
+
+  // Verifica si ya llegaron datos desde MQTT
+  val hasData = sensorReading.hasData
 
   Scaffold(
     containerColor = AppColors.Cream,
@@ -152,7 +171,6 @@ fun AutoRouteScreen(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.Center
           ) {
-
             Text(
               text = "Inspección",
               style = MaterialTheme.typography.titleLarge,
@@ -170,10 +188,14 @@ fun AutoRouteScreen(
             )
           }
 
-          // Estado de conexión
+          // Estado real de conexión
           StatusPill(
-            text = "Sin conexión",
-            containerColor = AppColors.Sand
+            text = if (isConnected) "Conectado" else "Sin conexión",
+            containerColor = if (isConnected) {
+              AppColors.Mint
+            } else {
+              AppColors.Sand
+            }
           )
         }
       }
@@ -226,18 +248,15 @@ fun AutoRouteScreen(
 
         // Aviso de inspección terminada
         if (finished) {
-
           InfoCard(
             modifier = Modifier.fillMaxWidth(),
             containerColor = Color(0xFFB0DDC7)
           ) {
-
             Row(
               modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-
               Icon(
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = null,
@@ -249,7 +268,6 @@ fun AutoRouteScreen(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
               ) {
-
                 Text(
                   text = "Inspección terminada",
                   style = MaterialTheme.typography.titleMedium,
@@ -271,7 +289,6 @@ fun AutoRouteScreen(
 
         // Mapa del recorrido
         InfoCard {
-
           Text(
             text = "Mapa del recorrido",
             style = MaterialTheme.typography.titleMedium,
@@ -287,9 +304,15 @@ fun AutoRouteScreen(
 
           Spacer(modifier = Modifier.height(16.dp))
 
-          RouteMap(
-            total = TOTAL_SEGMENTS,
-            results = emptyMap()
+          // Placeholder: restaurar RouteMap cuando exista
+          // RouteMap(
+          //   total = TOTAL_SEGMENTS,
+          //   results = emptyMap()
+          // )
+          Text(
+            text = "Mapa no disponible por ahora",
+            style = MaterialTheme.typography.bodySmall,
+            color = AppColors.Ink
           )
 
           Spacer(modifier = Modifier.height(16.dp))
@@ -300,7 +323,6 @@ fun AutoRouteScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-
             StatusPill(
               text = "Seguro",
               containerColor = AppColors.Mint
@@ -354,41 +376,56 @@ fun AutoRouteScreen(
         )
 
         StatusPill(
-          text = "Esperando lecturas",
-          containerColor = AppColors.Sand
+          text = if (hasData) {
+            "Lecturas recibidas"
+          } else {
+            "Esperando lecturas"
+          },
+          containerColor = if (hasData) {
+            AppColors.Mint
+          } else {
+            AppColors.Sand
+          }
         )
 
         // Sensor MQ-6
         SensorPreview(
           name = "MQ-6",
           description = "Gas LPG",
-          cardColor = Color(0xFFB0DDC7)
+          cardColor = Color(0xFFB0DDC7),
+          value = sensorReading.mq6,
+          hasData = hasData
         )
 
         // Sensor MQ-2
         SensorPreview(
           name = "MQ-2",
           description = "Humo y gas combustible",
-          cardColor = Color(0xFFF7D68A)
+          cardColor = Color(0xFFF7D68A),
+          value = sensorReading.mq2,
+          hasData = hasData
         )
 
         // Sensor MQ-135
         SensorPreview(
           name = "MQ-135",
           description = "Calidad del aire",
-          cardColor = Color(0xFFAECBF2)
+          cardColor = Color(0xFFAECBF2),
+          value = sensorReading.mq135,
+          hasData = hasData
         )
 
         // Sensor de llama
         SensorPreview(
           name = "Sensor de llama",
           description = "Detección de fuego",
-          cardColor = Color(0xFFCBADE8)
+          cardColor = Color(0xFFCBADE8),
+          value = sensorReading.flame,
+          hasData = hasData
         )
 
         // Evaluación del ambiente
         InfoCard {
-
           Text(
             text = "Evaluación del ambiente",
             style = MaterialTheme.typography.titleMedium,
@@ -399,12 +436,20 @@ fun AutoRouteScreen(
           Spacer(modifier = Modifier.height(8.dp))
 
           StatusPill(
-            text = "Sin evaluación",
+            text = if (hasData) {
+              sensorReading.estado
+            } else {
+              "Sin evaluación"
+            },
             containerColor = AppColors.Sand
           )
 
           Text(
-            text = "El nivel de seguridad se mostrará cuando se reciban las lecturas de los sensores.",
+            text = if (hasData) {
+              "Clasificación recibida: ${sensorReading.estado}"
+            } else {
+              "El nivel de seguridad se mostrará cuando se reciban las lecturas de los sensores."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = AppColors.Ink
           )
@@ -448,18 +493,18 @@ private fun Bubble(
 private fun SensorPreview(
   name: String,
   description: String,
-  cardColor: Color
+  cardColor: Color,
+  value: Int,
+  hasData: Boolean
 ) {
   InfoCard(
     modifier = Modifier.fillMaxWidth(),
     containerColor = cardColor
   ) {
-
     Column(
       modifier = Modifier.fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-
       Text(
         text = name,
         style = MaterialTheme.typography.titleMedium,
@@ -474,19 +519,27 @@ private fun SensorPreview(
       )
 
       Text(
-        text = "—",
+        text = if (hasData) value.toString() else "—",
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.ExtraBold,
         color = AppColors.Ink
       )
 
       StatusPill(
-        text = "Sin datos",
-        containerColor = AppColors.Sand
+        text = if (hasData) "Lectura recibida" else "Sin datos",
+        containerColor = if (hasData) {
+          AppColors.Mint
+        } else {
+          AppColors.Sand
+        }
       )
 
       LevelBar(
-        fraction = 0f,
+        fraction = if (hasData) {
+          (value / 4095f).coerceIn(0f, 1f)
+        } else {
+          0f
+        },
         color = AppColors.Ink
       )
     }
