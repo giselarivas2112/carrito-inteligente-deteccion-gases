@@ -1,6 +1,7 @@
 package com.pdm0126.smartair.view.screens.AutoRoute
 
 import androidx.compose.foundation.background
+import com.pdm0126.smartair.viewmodel.ReadingState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,6 +90,7 @@ fun AutoRouteScreen(
   // Estados de conexión y sensores
   val isConnected by mqttViewModel.isConnected.collectAsState()
   val sensorReading by mqttViewModel.sensorReading.collectAsState()
+  val readingState by mqttViewModel.readingState.collectAsState()
 
   // Estado de ejemplo
   var finished by remember { mutableStateOf(false) }
@@ -210,8 +212,11 @@ fun AutoRouteScreen(
 
         // Botón iniciar recorrido
         AppButton(
-          text = "Iniciar recorrido",
-          onClick = {},
+          text = if (readingState == ReadingState.PAUSED) "Reanudar recorrido" else "Iniciar recorrido",
+          onClick = {
+            finished = false
+            mqttViewModel.startReading()
+          },
           modifier = Modifier
             .fillMaxWidth()
             .height(60.dp),
@@ -227,7 +232,7 @@ fun AutoRouteScreen(
 
           AppButton(
             text = "Pausar",
-            onClick = {},
+            onClick = { mqttViewModel.pauseReading() },
             modifier = Modifier
               .weight(1f)
               .height(80.dp),
@@ -237,7 +242,10 @@ fun AutoRouteScreen(
 
           AppButton(
             text = "Terminar reporte",
-            onClick = { finished = true },
+            onClick = {
+              mqttViewModel.finishReading()
+              finished = true
+            },
             modifier = Modifier
               .weight(1f)
               .height(80.dp),

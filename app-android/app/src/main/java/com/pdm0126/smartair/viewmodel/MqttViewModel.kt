@@ -18,6 +18,14 @@ data class SensorReading(
     val hasData: Boolean = false
 )
 
+// Estado de la lectura de datos durante la inspección
+enum class ReadingState {
+    IDLE,      // todavía no se inicia el recorrido
+    READING,   // recorrido en marcha: se aceptan lecturas
+    PAUSED,    // recorrido en pausa: se congelan los valores
+    FINISHED   // reporte terminado: ya no se leen datos
+}
+
 class MqttViewModel : ViewModel() {
 
     private val _sensorReading = MutableStateFlow(SensorReading())
@@ -28,6 +36,9 @@ class MqttViewModel : ViewModel() {
 
     private val _connectionError = MutableStateFlow<String?>(null)
     val connectionError: StateFlow<String?> = _connectionError
+
+    private val _readingState = MutableStateFlow(ReadingState.IDLE)
+    val readingState: StateFlow<ReadingState> = _readingState
 
     private val mqttClient = MqttClient(
         serverUri = MqttConfig.SERVER_URI,
@@ -64,7 +75,32 @@ class MqttViewModel : ViewModel() {
         repository.sendCommand(command)
     }
 
+    // ---- Control de la lectura (botones de Inspección Automática) ----
+
+    // Iniciar recorrido: empieza de cero. Si venía de una pausa, reanuda sin borrar.
+    fun startReading() {
+        if (_readingState.value != ReadingState.PAUSED) {
+            _sensorReading.value = SensorReading()
+        }
+        _readingState.value = ReadingState.READING
+    }
+
+    // Pausar: deja de aceptar lecturas y se quedan los últimos valores en pantalla
+    fun pauseReading() {
+        if (_readingState.value == ReadingState.READING) {
+            _readingState.value = ReadingState.PAUSED
+        }
+    }
+
+    // Terminar reporte: deja de leer datos
+    fun finishReading() {
+        _readingState.value = ReadingState.FINISHED
+    }
+
     private fun processTelemetry(message: String) {
+        // Si el recorrido no está en marcha, el mensaje se ignora
+        if (_readingState.value != ReadingState.READING) return
+
         try {
             val json = JSONObject(message)
 
