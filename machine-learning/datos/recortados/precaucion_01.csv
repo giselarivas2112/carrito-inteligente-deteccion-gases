@@ -1,0 +1,15 @@
+sesion,ms,mq2,mq6,mq135,llama,etiqueta,escenario,origen,riesgo_provisional,llama_detectada_provisional,fecha_pc
+precaucion_01,5237,472,697,687,3851,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:35.399+00:00
+precaucion_01,5935,471,723,687,3853,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:36.097+00:00
+precaucion_01,6637,469,720,686,3848,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:36.799+00:00
+precaucion_01,7335,471,703,686,3851,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:37.497+00:00
+precaucion_01,8038,469,684,685,3855,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:38.200+00:00
+precaucion_01,8737,469,804,684,3854,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:38.899+00:00
+precaucion_01,9437,469,913,685,3834,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:39.599+00:00
+precaucion_01,10137,475,875,687,3821,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:40.299+00:00
+precaucion_01,10834,478,833,685,3822,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:40.996+00:00
+precaucion_01,11538,478,795,685,3823,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:41.700+00:00
+precaucion_01,12237,485,767,717,3827,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:42.400+00:00
+precaucion_01,12935,484,733,715,3823,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:43.097+00:00
+precaucion_01,13638,483,704,714,3825,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:43.800+00:00
+precaucion_01,14335,482,683,713,3829,precaucion,gas_dosis_baja,serial:COM7;reloj=pc,,,2026-11-23T19:10:44.497+00:00
