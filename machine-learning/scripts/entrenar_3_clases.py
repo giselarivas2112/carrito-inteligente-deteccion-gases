@@ -89,6 +89,10 @@ def main():
         p.error('--minimo-clase debe ser positivo')
     filas=leer_dataset(args.datos)
     X,y,grupos=construir_features(filas)
+    cols_llama=[i for i,f in enumerate(FEATURES) if "llama" in f]
+    X=X.copy()
+    X[:,cols_llama]=0
+    FEATURES_USADAS=list(FEATURES)
     conteos=Counter(int(v) for v in y)
     for i,nombre in enumerate(CLASES):
         print(f"{nombre}: {conteos.get(i,0)} lecturas")
@@ -126,7 +130,7 @@ def main():
     matriz=confusion_matrix(yte,pred,labels=[0,1,2])
     resumen={
         "conteo_etiquetas":dict((CLASES[i],conteos.get(i,0)) for i in range(3)),
-        "columnas_utilizadas":FEATURES,
+        "columnas_utilizadas":FEATURES_USADAS,
         "modelo_elegido":ganador,
         "criterio":"recall de peligro prioritario; F1 macro; simplicidad",
         "validacion_modelos":val,
@@ -152,8 +156,8 @@ def main():
     fig.tight_layout()
     fig.savefig(args.salida/'matriz_confusion.png',dpi=170)
     plt.close(fig)
-    joblib.dump({"modelo":elegido,"nombre":ganador,"features":FEATURES,"clases":CLASES},args.salida/'modelo_3clases.joblib')
-    joblib.dump({"modelos":modelos,"features":FEATURES,"clases":CLASES},args.salida/'modelos_comparados.joblib')
+    joblib.dump({"modelo":elegido,"nombre":ganador,"features":FEATURES_USADAS,"clases":CLASES},args.salida/'modelo_3clases.joblib')
+    joblib.dump({"modelos":modelos,"features":FEATURES_USADAS,"clases":CLASES},args.salida/'modelos_comparados.joblib')
     print(f"MODELO ELEGIDO: {ganador}")
     print('Particion real:',resumen['particion_muestras'])
     print('Validacion:',json.dumps(val,indent=2))
