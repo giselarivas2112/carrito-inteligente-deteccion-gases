@@ -1,9 +1,6 @@
 
 const pool = require('../config/database');
 
-// ==========================================
-// CREAR REPORTE
-// ==========================================
 const createReport = async (req, res) => {
     try {
         const { title, startedAt, routeSegments } = req.body;
@@ -50,9 +47,6 @@ const createReport = async (req, res) => {
     }
 };
 
-// ==========================================
-// GUARDAR LECTURAS DE SENSORES
-// ==========================================
 const addReadings = async (req, res) => {
     const client = await pool.connect();
 
@@ -155,9 +149,6 @@ const addReadings = async (req, res) => {
     }
 };
 
-// ==========================================
-// FINALIZAR O INTERRUMPIR REPORTE
-// ==========================================
 const updateReport = async (req, res) => {
     try {
         const { status, riskLevel, finishedAt, durationSeconds } = req.body;
@@ -233,9 +224,6 @@ const updateReport = async (req, res) => {
     }
 };
 
-// ==========================================
-// OBTENER HISTORIAL DE REPORTES
-// ==========================================
 const getReports = async (req, res) => {
     try {
         const result = await pool.query(
@@ -261,9 +249,6 @@ const getReports = async (req, res) => {
     }
 };
 
-// ==========================================
-// OBTENER UN REPORTE CON SUS LECTURAS
-// ==========================================
 const getReportById = async (req, res) => {
     try {
         const { reportId } = req.params;
