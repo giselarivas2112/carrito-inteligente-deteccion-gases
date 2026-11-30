@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-// Archivo donde DataStore guarda la sesión en el celular
 private val Context.sessionDataStore by preferencesDataStore(name = "smartair_session")
 
 class SessionManager(context: Context) {

@@ -39,8 +39,6 @@ class AuthRepositoryImpl(
     override suspend fun logout() {
         session.clearSession()
     }
-
-    // Llama al backend y, si todo sale bien, guarda token y usuario en DataStore
     private suspend fun authenticate(call: suspend () -> AuthResponse): Result<User> {
         return try {
             val response = call()

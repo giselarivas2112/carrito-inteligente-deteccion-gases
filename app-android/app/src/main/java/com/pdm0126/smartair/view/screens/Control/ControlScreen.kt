@@ -8,25 +8,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,17 +39,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdm0126.smartair.navigation.Routes
 import com.pdm0126.smartair.ui.AppColors
+import com.pdm0126.smartair.view.components.AppButton
+import com.pdm0126.smartair.view.components.CarPreview
 import com.pdm0126.smartair.view.components.DirectionPad
 import com.pdm0126.smartair.view.components.InfoCard
+import com.pdm0126.smartair.view.components.RefreshableScroll
 import com.pdm0126.smartair.view.components.StatusPill
+import com.pdm0126.smartair.viewmodel.ControlViewModel
+import com.pdm0126.smartair.viewmodel.MAX_SPEED
+import com.pdm0126.smartair.viewmodel.MIN_SPEED
+import kotlin.math.roundToInt
 
 private val Coral = Color(0xFFF26B4F)
 private val CoralLight = Color(0xFFFF8A6B)
 private val Cream = Color(0xFFFFF4E6)
-
-// Borde inferior ondulado de la cabecera (el mismo de Home)
+private val Connected = Color(0xFFBFE8C0)
 private val WaveShape = GenericShape { size, _ ->
   val w = size.width
   val h = size.height
@@ -61,22 +71,30 @@ private val WaveShape = GenericShape { size, _ ->
 
 @Composable
 fun ControlScreen(
-  onTabClick: (Routes) -> Unit
+  onTabClick: (Routes) -> Unit,
+  viewModel: ControlViewModel = viewModel()
 ) {
+
+  val state by viewModel.uiState.collectAsState()
+
+  LaunchedEffect(Unit) {
+    viewModel.connect()
+  }
+
+  DisposableEffect(Unit) {
+    onDispose { viewModel.stop() }
+  }
 
   Scaffold(
     containerColor = AppColors.Cream,
     contentWindowInsets = WindowInsets(0, 0, 0, 0)
   ) { padding ->
 
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(padding)
-        .verticalScroll(rememberScrollState())
-    ) {
+    RefreshableScroll(
+      modifier = Modifier.padding(padding),
+      onRefresh = { if (!state.isConnected) viewModel.reconnect() }
+    )  {
 
-      // Cabecera coral a todo el ancho
       Box(
         modifier = Modifier
           .fillMaxWidth()
@@ -96,7 +114,10 @@ fun ControlScreen(
           horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
           IconButton(
-            onClick = { onTabClick(Routes.Home) },
+            onClick = {
+              viewModel.stop()
+              onTabClick(Routes.Home)
+            },
             modifier = Modifier.background(Cream, CircleShape)
           ) {
             Icon(
@@ -124,13 +145,12 @@ fun ControlScreen(
           }
 
           StatusPill(
-            text = "Sin conexión",
-            containerColor = AppColors.Sand
+            text = if (state.isConnected) "Conectado" else "Sin conexión",
+            containerColor = if (state.isConnected) Connected else AppColors.Sand
           )
         }
       }
 
-      // Contenido
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -138,7 +158,6 @@ fun ControlScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
       ) {
 
-        // Recomendación de seguridad (texto reducido)
         InfoCard {
           Text(
             text = "Recomendación de seguridad",
@@ -154,7 +173,77 @@ fun ControlScreen(
           )
         }
 
-        // Controles de dirección
+        InfoCard {
+          Text(
+            text = "Tu carrito",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+          )
+
+          Spacer(modifier = Modifier.height(10.dp))
+
+          CarPreview(direction = state.activeDirection)
+
+          Spacer(modifier = Modifier.height(10.dp))
+
+          Text(
+            text = state.activeDirection?.label
+              ?: if (state.isConnected) "Detenido" else "Sin conexión con el carrito",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+          )
+
+          if (!state.isConnected && state.error != null) {
+            Text(
+              text = state.error ?: "",
+              style = MaterialTheme.typography.bodySmall,
+              color = AppColors.Danger,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.fillMaxWidth()
+            )
+          }
+
+          if (!state.isConnected) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            AppButton(
+              text = "Reconectar",
+              onClick = viewModel::reconnect,
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+              containerColor = Color(0xFFAECBF2),
+              contentColor = AppColors.Ink
+            )
+          }
+        }
+
+        InfoCard {
+          Text(
+            text = "Velocidad: ${state.speed} %",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+          )
+
+          Text(
+            text = "Empieza despacio para que no se caigan los componentes.",
+            style = MaterialTheme.typography.bodySmall
+          )
+
+          Slider(
+            value = state.speed.toFloat(),
+            onValueChange = { viewModel.onSpeedChange(it.roundToInt()) },
+            valueRange = MIN_SPEED.toFloat()..MAX_SPEED.toFloat(),
+            steps = 12,
+            colors = SliderDefaults.colors(
+              thumbColor = Coral,
+              activeTrackColor = Coral
+            )
+          )
+        }
+
         InfoCard {
           Text(
             text = "Dirección del movimiento",
@@ -163,7 +252,7 @@ fun ControlScreen(
           )
 
           Text(
-            text = "Selecciona una dirección para conducir el carrito.",
+            text = "Mantén presionada una flecha para conducir el carrito.",
             style = MaterialTheme.typography.bodySmall
           )
 
@@ -174,23 +263,17 @@ fun ControlScreen(
             horizontalArrangement = Arrangement.Center
           ) {
             DirectionPad(
-              onCommand = {}
+              enabled = state.isConnected,
+              onPress = viewModel::onPress,
+              onRelease = viewModel::onRelease,
+              onStop = viewModel::stop
             )
           }
 
           Spacer(modifier = Modifier.height(16.dp))
 
           Text(
-            text = "STOP",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = AppColors.Danger,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-          )
-
-          Text(
-            text = "Utiliza el botón central para detener el movimiento.",
+            text = "Al soltar la flecha el carrito se detiene. También puedes usar el botón STOP del centro.",
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()

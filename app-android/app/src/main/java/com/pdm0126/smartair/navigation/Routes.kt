@@ -20,7 +20,7 @@ sealed class Routes : NavKey {
   data object AutoRoute : Routes()
 
   @Serializable
-  data class Report(val reportId: Int) : Routes()
+  data class Report(val reportId: String) : Routes()
 
   @Serializable
   data object Alert : Routes()

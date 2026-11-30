@@ -57,7 +57,6 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     val uiState by authViewModel.uiState.collectAsState()
 
-    // Al entrar a la pantalla se borra cualquier error anterior
     LaunchedEffect(Unit) { authViewModel.clearError() }
 
     Box(
@@ -66,7 +65,6 @@ fun LoginScreen(
             .background(AppColors.Cream)
     ) {
 
-        // Manchas de colores de fondo
         AuthBackground(variant = 0)
 
         Column(
@@ -80,7 +78,6 @@ fun LoginScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
-            // Mascota con círculo suave detrás
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
@@ -149,7 +146,7 @@ fun LoginScreen(
             AppButton(
                 text = if (uiState.isLoading) "Entrando..." else "Iniciar sesión",
                 onClick = {
-                    // Mientras carga, se ignoran los toques para no enviar dos veces
+
                     if (!uiState.isLoading) {
                         authViewModel.login(
                             email = email,

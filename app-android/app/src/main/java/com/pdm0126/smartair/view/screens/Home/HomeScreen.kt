@@ -10,18 +10,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -30,6 +27,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,10 +40,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdm0126.smartair.R
 import com.pdm0126.smartair.navigation.Routes
 import com.pdm0126.smartair.ui.AppColors
 import com.pdm0126.smartair.view.components.BottomNavBar
+import com.pdm0126.smartair.view.components.RefreshableScroll
+import com.pdm0126.smartair.viewmodel.HomeViewModel
 
 private val Coral = Color(0xFFF26B4F)
 private val CoralLight = Color(0xFFFF8A6B)
@@ -53,8 +56,8 @@ private val Sky = Color(0xFF9DC3FF)
 private val Mint = Color(0xFF3FC5A8)
 private val MintDark = Color(0xFF1F8A72)
 private val Danger = Color(0xFFCF3F24)
+private val Warning = Color(0xFFC98A00)
 
-// Borde inferior ondulado de la cabecera
 private val WaveShape = GenericShape { size, _ ->
   val w = size.width
   val h = size.height
@@ -73,8 +76,42 @@ fun HomeScreen(
   navigateToControl: () -> Unit,
   navigateToRoute: () -> Unit,
   navigateToConnection: () -> Unit,
-  isConnected: Boolean = false
+  homeViewModel: HomeViewModel = viewModel()
 ) {
+  LaunchedEffect(Unit) {
+    homeViewModel.connect()
+  }
+
+  val brokerConnected by homeViewModel.brokerConnected.collectAsState()
+  val carOnline by homeViewModel.carOnline.collectAsState()
+  val estado by homeViewModel.estado.collectAsState()
+
+  val estadoNormalizado = estado.trim().lowercase()
+
+  val dotColor = when {
+    carOnline -> Mint
+    brokerConnected -> Warning
+    else -> Danger
+  }
+  val mainText = when {
+    carOnline -> "Carrito conectado"
+    brokerConnected -> "Sin señal del carrito"
+    else -> "Carrito desconectado"
+  }
+  val sideText = when {
+    carOnline && estado.isNotBlank() -> estado
+    carOnline -> "Conectado"
+    brokerConnected -> "Servidor conectado"
+    else -> "Sin conexión"
+  }
+  val sideColor = when {
+    !carOnline && brokerConnected -> Warning
+    !carOnline -> Danger
+    estadoNormalizado == "peligro" -> Danger
+    estadoNormalizado == "precaucion" || estadoNormalizado == "precaución" -> Warning
+    else -> MintDark
+  }
+
   Scaffold(
     containerColor = Cream,
     contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -86,14 +123,11 @@ fun HomeScreen(
     }
   ) { padding ->
 
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(padding)
-        .verticalScroll(rememberScrollState())
+    RefreshableScroll(
+      modifier = Modifier.padding(padding),
+      onRefresh = { homeViewModel.refresh() }
     ) {
 
-      // Cabecera a todo el ancho con la píldora de estado encima del borde
       Box(modifier = Modifier.fillMaxWidth()) {
 
         Box(
@@ -143,7 +177,6 @@ fun HomeScreen(
           }
         }
 
-        // Píldora de estado
         Row(
           modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -160,20 +193,20 @@ fun HomeScreen(
             modifier = Modifier
               .size(14.dp)
               .clip(CircleShape)
-              .background(if (isConnected) Mint else Danger)
+              .background(dotColor)
           )
           Text(
-            text = if (isConnected) "Carrito conectado" else "Carrito desconectado",
+            text = mainText,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = AppColors.Ink
           )
           Text(
-            text = if (isConnected) "Aire seguro" else "Sin conexión",
+            text = sideText,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = if (isConnected) MintDark else Danger
+            color = sideColor
           )
         }
       }

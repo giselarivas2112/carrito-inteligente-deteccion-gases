@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -16,10 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Assessment
@@ -30,6 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,17 +39,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pdm0126.smartair.model.ReportDto
 import com.pdm0126.smartair.navigation.Routes
 import com.pdm0126.smartair.ui.AppColors
+import com.pdm0126.smartair.utils.formatReportDate
+import com.pdm0126.smartair.utils.riskColor
+import com.pdm0126.smartair.utils.riskLabel
+import com.pdm0126.smartair.utils.summaryOrNull
 import com.pdm0126.smartair.view.components.BottomNavBar
 import com.pdm0126.smartair.view.components.InfoCard
+import com.pdm0126.smartair.view.components.RefreshableScroll
 import com.pdm0126.smartair.view.components.StatusPill
+import com.pdm0126.smartair.viewmodel.ReportsViewModel
 
 private val Coral = Color(0xFFF26B4F)
 private val CoralLight = Color(0xFFFF8A6B)
 private val Cream = Color(0xFFFFF4E6)
 
-// Borde inferior ondulado de la cabecera (el mismo de Home)
 private val WaveShape = GenericShape { size, _ ->
     val w = size.width
     val h = size.height
@@ -64,8 +72,12 @@ private val WaveShape = GenericShape { size, _ ->
 @Composable
 fun HistoryScreen(
     onTabClick: (Routes) -> Unit,
-    navigateToReport: (Int) -> Unit
+    navigateToReport: (String) -> Unit,
+    viewModel: ReportsViewModel = viewModel()
 ) {
+    val state by viewModel.history.collectAsState()
+
+    LaunchedEffect(Unit) { viewModel.loadReports() }
 
     Scaffold(
         containerColor = AppColors.Cream,
@@ -78,14 +90,11 @@ fun HistoryScreen(
         }
     ) { padding ->
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
+        RefreshableScroll(
+            modifier = Modifier.padding(padding),
+            onRefresh = { viewModel.refreshReports() }
         ) {
 
-            // Cabecera coral a todo el ancho
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -125,7 +134,6 @@ fun HistoryScreen(
                 }
             }
 
-            // Contenido
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -133,7 +141,6 @@ fun HistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
 
-                // Título de la lista
                 Text(
                     text = "Reportes guardados",
                     style = MaterialTheme.typography.titleLarge,
@@ -141,33 +148,36 @@ fun HistoryScreen(
                     color = AppColors.Ink
                 )
 
-                // Fechas de ejemplo: reemplázalas por la fecha real de cada reporte
-                HistoryReportCard(
-                    reportNumber = 3,
-                    title = "Inspección automática",
-                    date = "08/11/2026 · 10:30 a. m.",
-                    status = "Sin datos",
-                    statusColor = AppColors.Sand,
-                    onClick = { navigateToReport(3) }
-                )
+                state.error?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.Danger
+                    )
+                }
 
-                HistoryReportCard(
-                    reportNumber = 2,
-                    title = "Inspección automática",
-                    date = "07/11/2026 · 04:15 p. m.",
-                    status = "Sin datos",
-                    statusColor = AppColors.Sand,
-                    onClick = { navigateToReport(2) }
-                )
+                if (state.isLoading && state.reports.isEmpty()) {
+                    Text(
+                        text = "Cargando reportes... puede tardar un momento si el servidor estaba dormido.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppColors.Ink
+                    )
+                } else if (state.reports.isEmpty() && state.error == null) {
+                    Text(
+                        text = "Aún no tienes reportes. Cuando termines una inspección aparecerá aquí.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppColors.Ink
+                    )
+                }
 
-                HistoryReportCard(
-                    reportNumber = 1,
-                    title = "Inspección automática",
-                    date = "05/11/2026 · 09:00 a. m.",
-                    status = "Sin datos",
-                    statusColor = AppColors.Sand,
-                    onClick = { navigateToReport(1) }
-                )
+                state.reports.forEachIndexed { index, report ->
+                    HistoryReportCard(
+                        reportNumber = state.reports.size - index,
+                        report = report,
+                        onClick = { navigateToReport(report.id) }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -187,12 +197,28 @@ private fun Bubble(modifier: Modifier, size: Dp) {
 @Composable
 private fun HistoryReportCard(
     reportNumber: Int,
-    title: String,
-    date: String,
-    status: String,
-    statusColor: Color,
+    report: ReportDto,
     onClick: () -> Unit
 ) {
+    val summary = remember(report) { report.summaryOrNull() }
+    val fire = summary?.fire == true
+
+    val statusText = when {
+        fire -> "Fuego"
+        report.status == "in_progress" -> "Sin terminar"
+        else -> riskLabel(report.riskLevel)
+    }
+    val statusColor = when {
+        fire -> AppColors.Danger
+        report.status == "in_progress" -> AppColors.Sand
+        else -> riskColor(report.riskLevel)
+    }
+    val statusTextColor = if (fire || (report.riskLevel == "danger" && report.status != "in_progress")) {
+        Color.White
+    } else {
+        AppColors.Ink
+    }
+
     InfoCard(
         onClick = onClick
     ) {
@@ -221,12 +247,11 @@ private fun HistoryReportCard(
                 )
 
                 Text(
-                    text = title,
+                    text = report.title.ifBlank { "Inspección automática" },
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppColors.Ink
                 )
 
-                // Fecha y hora de la inspección
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -239,7 +264,7 @@ private fun HistoryReportCard(
                     )
 
                     Text(
-                        text = date,
+                        text = formatReportDate(report.startedAt ?: report.createdAt),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.Gray
                     )
@@ -249,9 +274,9 @@ private fun HistoryReportCard(
             Spacer(modifier = Modifier.width(8.dp))
 
             StatusPill(
-                text = status,
+                text = statusText,
                 containerColor = statusColor,
-                contentColor = AppColors.Ink
+                contentColor = statusTextColor
             )
         }
     }

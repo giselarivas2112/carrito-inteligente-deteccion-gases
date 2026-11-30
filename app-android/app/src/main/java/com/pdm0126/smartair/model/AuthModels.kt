@@ -22,9 +22,6 @@ data class LoginRequest(
     val password: String
 )
 
-// Así responde tu backend en /register y /login:
-// { success, message, token, user }
-// En los errores solo vienen success y message, por eso token y user son opcionales.
 @Serializable
 data class AuthResponse(
     val success: Boolean = false,

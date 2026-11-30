@@ -31,7 +31,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState
 
-    // null = todavía leyendo DataStore, true = hay sesión guardada, false = no hay sesión
     val isLoggedIn: StateFlow<Boolean?> = repository.isLoggedIn
         .map<Boolean, Boolean?> { it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)

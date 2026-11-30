@@ -9,61 +9,82 @@ import org.eclipse.paho.client.mqttv3.MqttConnectOptions
 import org.eclipse.paho.client.mqttv3.MqttException
 import org.eclipse.paho.client.mqttv3.MqttMessage
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
-class MqttClient(
-    private val serverUri: String,
-    private val clientId: String,
-    private val username: String,
-    private val password: String,
-    private val onMessageReceived: (String, String) -> Unit,
-    private val onConnectionChanged: (Boolean, String?) -> Unit
-) {
+internal object MqttHub {
 
+    class Listener(
+        val onMessage: (String, String) -> Unit,
+        val onConnection: (Boolean, String?) -> Unit
+    )
+
+    private val listeners = CopyOnWriteArrayList<Listener>()
+
+    @Volatile
     private var client: MqttAsyncClient? = null
 
-    fun connect() {
-        // Si ya está conectado, no creamos otra conexión
-        if (client?.isConnected == true) return
+    private val hubId = "${MqttConfig.CLIENT_ID}_${UUID.randomUUID().toString().take(8)}"
+
+    val isConnected: Boolean get() = client?.isConnected == true
+
+    @Synchronized
+    fun add(listener: Listener) {
+        if (!listeners.contains(listener)) listeners.add(listener)
+        when {
+            client == null -> start()
+            isConnected -> listener.onConnection(true, null)
+        }
+    }
+
+    @Synchronized
+    fun remove(listener: Listener) {
+        listeners.remove(listener)
+        if (listeners.isEmpty()) stop()
+    }
+    @Synchronized
+    fun restart() {
+        if (listeners.isEmpty()) return
+        stop()
+        start()
+    }
+
+    private fun notifyConnection(connected: Boolean, error: String?) {
+        listeners.forEach { it.onConnection(connected, error) }
+    }
+
+    private fun start() {
+        if (!MqttConfig.isConfigured) {
+            notifyConnection(false, "Configura el servidor en Ajustes de conexión")
+            return
+        }
 
         try {
-            val mqtt = MqttAsyncClient(
-                serverUri,
-                clientId,
-                MemoryPersistence()
-            )
-
+            val mqtt = MqttAsyncClient(MqttConfig.serverUri, hubId, MemoryPersistence())
             client = mqtt
 
             mqtt.setCallback(object : MqttCallbackExtended {
 
-                override fun connectComplete(
-                    reconnect: Boolean,
-                    serverURI: String
-                ) {
-                    onConnectionChanged(true, null)
-
-                    // Con cleanSession = true hay que volver a suscribirse
-                    // cada vez que se conecta (o se reconecta)
-                    subscribe(MqttConfig.TOPIC_TELEMETRY)
-                    subscribe(MqttConfig.TOPIC_STATUS)
+                override fun connectComplete(reconnect: Boolean, serverURI: String) {
+                    try {
+                        mqtt.subscribe(MqttConfig.TOPIC_TELEMETRY, 1)
+                    } catch (e: MqttException) {
+                        notifyConnection(false, e.message)
+                        return
+                    }
+                    notifyConnection(true, null)
                 }
 
                 override fun connectionLost(cause: Throwable?) {
-                    onConnectionChanged(
-                        false,
-                        cause?.message ?: "Conexión perdida"
-                    )
+                    notifyConnection(false, cause?.message ?: "Conexión perdida")
                 }
 
-                override fun messageArrived(
-                    topic: String,
-                    message: MqttMessage
-                ) {
-                    onMessageReceived(topic, message.toString())
+                override fun messageArrived(topic: String, message: MqttMessage) {
+                    val text = message.toString()
+                    listeners.forEach { it.onMessage(topic, text) }
                 }
 
-                override fun deliveryComplete(token: IMqttDeliveryToken?) {
-                }
+                override fun deliveryComplete(token: IMqttDeliveryToken?) {}
             })
 
             val options = MqttConnectOptions().apply {
@@ -71,69 +92,89 @@ class MqttClient(
                 isCleanSession = true
                 connectionTimeout = 10
                 keepAliveInterval = 30
-                userName = username
-                password = this@MqttClient.password.toCharArray()
+                userName = MqttConfig.username
+                password = MqttConfig.password.toCharArray()
             }
 
-            mqtt.connect(
-                options,
-                null,
-                object : IMqttActionListener {
-                    override fun onSuccess(asyncActionToken: IMqttToken?) {
-                        onConnectionChanged(true, null)
-                    }
-
-                    override fun onFailure(
-                        asyncActionToken: IMqttToken?,
-                        exception: Throwable?
-                    ) {
-                        onConnectionChanged(
-                            false,
-                            exception?.message ?: "Error de conexión"
-                        )
-                    }
+            mqtt.connect(options, null, object : IMqttActionListener {
+                override fun onSuccess(asyncActionToken: IMqttToken?) {
                 }
-            )
 
+                override fun onFailure(asyncActionToken: IMqttToken?, exception: Throwable?) {
+                    discard(mqtt)
+                    notifyConnection(false, exception?.message ?: "Error de conexión")
+                }
+            })
         } catch (e: MqttException) {
-            onConnectionChanged(false, e.message)
+            client = null
+            notifyConnection(false, e.message)
         }
     }
 
-    private fun subscribe(topic: String) {
+    private fun discard(mqtt: MqttAsyncClient) {
+        if (client === mqtt) client = null
         try {
-            client?.subscribe(topic, 1)
-        } catch (e: MqttException) {
-            onConnectionChanged(false, e.message)
+            mqtt.setCallback(null)
+            mqtt.close()
+        } catch (_: Exception) {
         }
+    }
+
+    private fun stop() {
+        val mqtt = client ?: return
+        client = null
+        try {
+            mqtt.setCallback(null)
+            mqtt.disconnect()
+        } catch (e: Exception) {
+            try {
+                mqtt.disconnectForcibly(0, 0)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun publish(topic: String, content: String, level: Int): Boolean {
+        val mqtt = client ?: return false
+        if (!mqtt.isConnected) return false
+        return try {
+            val message = MqttMessage(content.toByteArray()).apply { qos = level }
+            mqtt.publish(topic, message)
+            true
+        } catch (e: MqttException) {
+            false
+        }
+    }
+}
+
+class MqttClient(
+    @Suppress("unused") private val clientId: String,
+    private val onMessageReceived: (String, String) -> Unit,
+    private val onConnectionChanged: (Boolean, String?) -> Unit
+) {
+
+    private val listener = MqttHub.Listener(onMessageReceived, onConnectionChanged)
+    private var active = false
+
+    fun connect() {
+        active = true
+        MqttHub.add(listener)
     }
 
     fun publishCommand(command: String) {
-        publish(MqttConfig.TOPIC_COMMAND, command)
-    }
-
-    private fun publish(topic: String, content: String) {
-        try {
-            val message = MqttMessage(content.toByteArray()).apply {
-                qos = 1
-            }
-            client?.publish(topic, message)
-        } catch (e: MqttException) {
-            onConnectionChanged(false, e.message)
-        }
+        val frequent = command.startsWith("FORWARD") ||
+                command.startsWith("BACK") ||
+                command.startsWith("LEFT") ||
+                command.startsWith("RIGHT") ||
+                command == "AUTO_PING"
+        MqttHub.publish(MqttConfig.TOPIC_COMMAND, command, if (frequent) 0 else 1)
     }
 
     fun disconnect() {
-        try {
-            client?.disconnect()
-            client = null
-            onConnectionChanged(false, "Desconectado")
-        } catch (e: MqttException) {
-            onConnectionChanged(false, e.message)
-        }
+        active = false
+        MqttHub.remove(listener)
+        onConnectionChanged(false, "Desconectado")
     }
 
-    fun isConnected(): Boolean {
-        return client?.isConnected == true
-    }
+    fun isConnected(): Boolean = active && MqttHub.isConnected
 }

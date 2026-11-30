@@ -8,18 +8,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cloud
@@ -33,10 +30,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,17 +41,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdm0126.smartair.ui.AppColors
 import com.pdm0126.smartair.view.components.AppButton
 import com.pdm0126.smartair.view.components.InfoCard
 import com.pdm0126.smartair.view.components.StatusPill
+import com.pdm0126.smartair.viewmodel.ConnectionStatus
+import com.pdm0126.smartair.viewmodel.ConnectionViewModel
+import com.pdm0126.smartair.view.components.RefreshableScroll
 
 private val Coral = Color(0xFFF26B4F)
 private val CoralLight = Color(0xFFFF8A6B)
 private val Cream = Color(0xFFFFF4E6)
 private val SkySoft = Color(0xFFD6E6FF)
-
-// Borde inferior ondulado de la cabecera (el mismo de Home)
 private val WaveShape = GenericShape { size, _ ->
   val w = size.width
   val h = size.height
@@ -71,11 +68,10 @@ private val WaveShape = GenericShape { size, _ ->
 
 @Composable
 fun ConnectionScreen(
-  navigateBack: () -> Unit
+  navigateBack: () -> Unit,
+  viewModel: ConnectionViewModel = viewModel()
 ) {
-  var broker by remember { mutableStateOf("") }
-  var user by remember { mutableStateOf("") }
-  var password by remember { mutableStateOf("") }
+  val state by viewModel.uiState.collectAsState()
 
   val fieldColors = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = AppColors.Purple,
@@ -92,19 +88,30 @@ fun ConnectionScreen(
   )
   val fieldShape = RoundedCornerShape(20.dp)
 
+  val pillText = when (state.status) {
+    ConnectionStatus.IDLE -> "Sin conexión"
+    ConnectionStatus.CONNECTING -> "Conectando..."
+    ConnectionStatus.CONNECTED -> "Conectado"
+    ConnectionStatus.ERROR -> "Error"
+  }
+  val pillColor = when (state.status) {
+    ConnectionStatus.IDLE -> AppColors.Sand
+    ConnectionStatus.CONNECTING -> AppColors.Yellow
+    ConnectionStatus.CONNECTED -> AppColors.Mint
+    ConnectionStatus.ERROR -> AppColors.Danger
+  }
+  val statusMessage = state.message.ifBlank { "Escribe los datos del servidor y prueba la conexión." }
+
   Scaffold(
     containerColor = AppColors.Cream,
     contentWindowInsets = WindowInsets(0, 0, 0, 0)
   ) { padding ->
 
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(padding)
-        .verticalScroll(rememberScrollState())
+    RefreshableScroll(
+      modifier = Modifier.padding(padding),
+      onRefresh = { viewModel.refresh() }
     ) {
 
-      // Cabecera coral a todo el ancho
       Box(
         modifier = Modifier
           .fillMaxWidth()
@@ -145,12 +152,9 @@ fun ConnectionScreen(
           }
 
           Spacer(modifier = Modifier.height(10.dp))
-
-
         }
       }
 
-      // Contenido
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -158,7 +162,6 @@ fun ConnectionScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
       ) {
 
-        // Estado de conexión
         InfoCard(containerColor = SkySoft) {
           Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -188,20 +191,20 @@ fun ConnectionScreen(
               )
 
               Text(
-                text = "El carrito todavía no está conectado.",
+                text = statusMessage,
                 style = MaterialTheme.typography.bodySmall,
                 color = AppColors.Ink
               )
             }
 
             StatusPill(
-              text = "Sin conexión",
-              containerColor = AppColors.Sand
+              text = pillText,
+              containerColor = pillColor,
+              contentColor = if (state.status == ConnectionStatus.ERROR) Color.White else AppColors.Ink
             )
           }
         }
 
-        // Datos del servidor
         Text(
           text = "Datos del servidor",
           style = MaterialTheme.typography.titleLarge,
@@ -215,10 +218,10 @@ fun ConnectionScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
           ) {
             OutlinedTextField(
-              value = broker,
-              onValueChange = { broker = it },
+              value = state.broker,
+              onValueChange = viewModel::onBrokerChange,
               label = { Text("Servidor (broker)") },
-              placeholder = { Text("Ej. io.adafruit.com") },
+              placeholder = { Text("Ej. xxxx.emqxsl.com") },
               leadingIcon = {
                 Icon(
                   imageVector = Icons.Default.Cloud,
@@ -232,8 +235,8 @@ fun ConnectionScreen(
             )
 
             OutlinedTextField(
-              value = user,
-              onValueChange = { user = it },
+              value = state.user,
+              onValueChange = viewModel::onUserChange,
               label = { Text("Usuario") },
               leadingIcon = {
                 Icon(
@@ -248,8 +251,8 @@ fun ConnectionScreen(
             )
 
             OutlinedTextField(
-              value = password,
-              onValueChange = { password = it },
+              value = state.password,
+              onValueChange = viewModel::onPasswordChange,
               label = { Text("Contraseña") },
               leadingIcon = {
                 Icon(
@@ -266,7 +269,6 @@ fun ConnectionScreen(
           }
         }
 
-        // Acciones
         Text(
           text = "Acciones",
           style = MaterialTheme.typography.titleLarge,
@@ -276,7 +278,7 @@ fun ConnectionScreen(
 
         AppButton(
           text = "Probar conexión",
-          onClick = {},
+          onClick = viewModel::testConnection,
           modifier = Modifier
             .fillMaxWidth()
             .height(60.dp),
@@ -286,15 +288,22 @@ fun ConnectionScreen(
 
         AppButton(
           text = "Guardar configuración",
-          onClick = {},
+          onClick = viewModel::save,
           modifier = Modifier
             .fillMaxWidth()
             .height(60.dp),
           containerColor = Color(0xFFBBA0E5),
           contentColor = AppColors.Ink
         )
-
-
+        AppButton(
+          text = "Borrar configuración",
+          onClick = viewModel::clear,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(60.dp),
+          containerColor = AppColors.Danger,
+          contentColor = Color.White
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
       }

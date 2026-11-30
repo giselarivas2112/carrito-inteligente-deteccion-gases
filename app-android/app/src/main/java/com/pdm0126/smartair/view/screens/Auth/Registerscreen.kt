@@ -60,7 +60,6 @@ fun RegisterScreen(
     var confirm by remember { mutableStateOf("") }
     val uiState by authViewModel.uiState.collectAsState()
 
-    // Al entrar a la pantalla se borra cualquier error anterior
     LaunchedEffect(Unit) { authViewModel.clearError() }
 
     Box(
@@ -69,7 +68,6 @@ fun RegisterScreen(
             .background(AppColors.Cream)
     ) {
 
-        // Manchas de colores de fondo (otra distribución que en el login)
         AuthBackground(variant = 1)
 
         Column(
@@ -82,7 +80,6 @@ fun RegisterScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
-            // Botón de regresar
             Row(modifier = Modifier.fillMaxWidth()) {
                 IconButton(
                     onClick = navigateBack,
@@ -165,7 +162,6 @@ fun RegisterScreen(
             AppButton(
                 text = if (uiState.isLoading) "Creando cuenta..." else "Crear cuenta",
                 onClick = {
-                    // Las validaciones y el registro real viven en AuthViewModel
                     if (!uiState.isLoading) {
                         authViewModel.register(
                             name = name,

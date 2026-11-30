@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Person
@@ -42,13 +39,13 @@ import com.pdm0126.smartair.ui.AppColors
 import com.pdm0126.smartair.view.components.AppButton
 import com.pdm0126.smartair.view.components.BottomNavBar
 import com.pdm0126.smartair.view.components.InfoCard
+import com.pdm0126.smartair.view.components.RefreshableScroll
 import com.pdm0126.smartair.view.components.StatusPill
 
 private val Coral = Color(0xFFF26B4F)
 private val CoralLight = Color(0xFFFF8A6B)
 private val Cream = Color(0xFFFFF4E6)
 
-// Borde inferior ondulado de la cabecera (el mismo de Home)
 private val WaveShape = GenericShape { size, _ ->
     val w = size.width
     val h = size.height
@@ -63,6 +60,7 @@ private val WaveShape = GenericShape { size, _ ->
 
 @Composable
 fun ProfileScreen(
+    userName: String,
     onTabClick: (Routes) -> Unit,
     navigateBack: () -> Unit,
     onLogout: () -> Unit
@@ -79,14 +77,11 @@ fun ProfileScreen(
         }
     ) { padding ->
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
+        RefreshableScroll(
+            modifier = Modifier.padding(padding),
+            onRefresh = { }
         ) {
 
-            // Cabecera coral a todo el ancho, con la foto de perfil dentro
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -131,7 +126,6 @@ fun ProfileScreen(
                         )
                     }
 
-                    // Foto de perfil con aro crema
                     Box(
                         modifier = Modifier
                             .size(128.dp)
@@ -151,7 +145,6 @@ fun ProfileScreen(
                 }
             }
 
-            // Contenido
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,13 +153,12 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
 
-                // Nombre del usuario
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Gigi",
+                        text = userName.ifBlank { "Usuario" },
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = AppColors.Ink
@@ -180,7 +172,6 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Información de la aplicación
                 InfoCard(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = Color(0xFFB0DDC7)
@@ -208,7 +199,6 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Cerrar sesión
                 AppButton(
                     text = "Cerrar sesión",
                     onClick = onLogout,

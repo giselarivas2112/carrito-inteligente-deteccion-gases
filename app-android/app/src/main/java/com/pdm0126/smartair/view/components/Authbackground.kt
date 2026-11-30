@@ -23,8 +23,6 @@ private val BgCeleste = Color(0xFFAECBF2)
 private val BgMenta = Color(0xFFB0DDC7)
 private val BgAmarillo = Color(0xFFF7D68A)
 
-// Fondo con manchas de colores, igual que la pantalla de bienvenida.
-// variant 0 = inicio de sesión, variant 1 = registro (distinta distribución).
 @Composable
 fun AuthBackground(variant: Int = 0) {
     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {

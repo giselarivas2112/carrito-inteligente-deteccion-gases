@@ -29,18 +29,15 @@ import com.pdm0126.smartair.view.screens.Control.ControlScreen
 import com.pdm0126.smartair.view.screens.History.HistoryScreen
 import com.pdm0126.smartair.view.screens.Home.HomeScreen
 import com.pdm0126.smartair.view.screens.Profile.ProfileScreen
-//import com.pdm0126.smartair.view.screens.Report.ReportScreen
+import com.pdm0126.smartair.view.screens.Report.ReportScreen
 import com.pdm0126.smartair.view.screens.Welcome.WelcomeScreen
 import com.pdm0126.smartair.viewmodel.AuthViewModel
 
-// Decide la pantalla inicial según haya o no una sesión guardada en DataStore
 @Composable
 fun CarApp(authViewModel: AuthViewModel = viewModel()) {
 
   val isLoggedIn by authViewModel.isLoggedIn.collectAsState()
 
-  // Se decide una sola vez, cuando DataStore termina de leer.
-  // Si hay sesión, la app abre directo en Home; si no, en Welcome.
   var startRoute by remember { mutableStateOf<Routes?>(null) }
 
   LaunchedEffect(isLoggedIn) {
@@ -52,7 +49,6 @@ fun CarApp(authViewModel: AuthViewModel = viewModel()) {
   val start = startRoute
 
   if (start == null) {
-    // Mientras se lee la sesión (unos milisegundos) solo se ve el fondo crema
     Box(
       modifier = Modifier
         .fillMaxSize()
@@ -74,7 +70,6 @@ private fun CarNavigation(
 
   val backStack = rememberNavBackStack(startRoute)
 
-  // Navegación entre las pestañas principales
   val goToTab: (Routes) -> Unit = { route ->
 
     if (backStack.lastOrNull() != route) {
@@ -146,36 +141,21 @@ private fun CarNavigation(
       entry<Routes.AutoRoute> {
         AutoRouteScreen(
           onTabClick = goToTab,
-
-          navigateToAlert = {
-            backStack.add(Routes.Alert)
-          }
+          navigateToAlert = { backStack.add(Routes.Alert) },
+          navigateToReport = { id -> backStack.add(Routes.Report(id)) }
         )
       }
 
-      // REPORTE INDIVIDUAL (desactivado temporalmente)
-      /*
+      // REPORTE INDIVIDUAL
       entry<Routes.Report> { key ->
-
-        ReportScreen(
-          reportId = key.reportId,
-          onTabClick = goToTab
-        )
+        ReportScreen(reportId = key.reportId, onTabClick = goToTab)
       }
-      */
 
       // ALERTA
       entry<Routes.Alert> {
         AlertScreen(
-          /*navigateToReport = {
-            backStack.add(
-              Routes.Report(LATEST_REPORT_ID)
-            )
-          },*/
-
-          navigateBack = {
-            backStack.removeLastOrNull()
-          }
+          navigateToHistory = { goToTab(Routes.History) },
+          navigateBack = { backStack.removeLastOrNull() }
         )
       }
 
@@ -183,28 +163,18 @@ private fun CarNavigation(
       entry<Routes.History> {
         HistoryScreen(
           onTabClick = goToTab,
-
-          // Desactivado mientras no exista ReportScreen
-          navigateToReport = { _ ->
-            // backStack.add(Routes.Report(reportId))
-          }
+          navigateToReport = { id -> backStack.add(Routes.Report(id)) }
         )
       }
 
       //PERFIL
       entry<Routes.Profile> {
+        val user by authViewModel.currentUser.collectAsState()
         ProfileScreen(
+          userName = user?.name ?: "",
           onTabClick = goToTab,
-          navigateBack = {
-            backStack.removeLastOrNull()
-          },
-          onLogout = {
-            // Borra el token de DataStore y luego vuelve a Welcome
-            authViewModel.logout {
-              backStack.clear()
-              backStack.add(Routes.Welcome)
-            }
-          }
+          navigateBack = { backStack.removeLastOrNull() },
+          onLogout = { authViewModel.logout { backStack.clear(); backStack.add(Routes.Welcome) } }
         )
       }
 
@@ -238,7 +208,6 @@ private fun CarNavigation(
       }
     },
 
-    // Animaciones al avanzar
     transitionSpec = {
       slideInHorizontally(
         initialOffsetX = { it },
@@ -249,7 +218,6 @@ private fun CarNavigation(
       )
     },
 
-    // Animaciones al regresar
     popTransitionSpec = {
       slideInHorizontally(
         initialOffsetX = { -it },
@@ -260,7 +228,6 @@ private fun CarNavigation(
       )
     },
 
-    // Animación al regresar con gesto
     predictivePopTransitionSpec = {
       slideInHorizontally(
         initialOffsetX = { -it },
