@@ -13,14 +13,6 @@ const char* MQTT_USER = "artefactosuca";
 const char* MQTT_PASS = "123456";
 const char* MQTT_CLIENT_ID = "smartair_esp32";
 
-const bool PROBAR_SIN_CERTIFICADO = true;
-
-const char* CA_CERT = R"EOF(
------BEGIN CERTIFICATE-----
-PEGA_AQUI_EL_CA_CERTIFICATE_DE_EMQX
------END CERTIFICATE-----
-)EOF";
-
 const char* TOPIC_TELEMETRY = "smartair/telemetry";
 const char* TOPIC_COMMAND   = "smartair/command";
 
@@ -628,11 +620,7 @@ void setup() {
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   configTime(0, 0, "pool.ntp.org");
 
-  if (PROBAR_SIN_CERTIFICADO) {
-    net.setInsecure();
-  } else {
-    net.setCACert(CA_CERT);
-  }
+  net.setInsecure();
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onCommand);
