@@ -1,4 +1,4 @@
-const int PIN_MQ6 = 35, PIN_MQ2 = 32, PIN_MQ135 = 34, PIN_FLAMA = 33;
+const int PIN_MQ6 = 34, PIN_MQ2 = 32, PIN_MQ135 = 32, PIN_FLAMA = 33;
 
 int leer(int pin) {           // promedio de 10 muestras para reducir ruido
   long s = 0;
