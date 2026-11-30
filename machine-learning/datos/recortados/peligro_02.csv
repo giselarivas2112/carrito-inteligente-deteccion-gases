@@ -1,5 +1,0 @@
-sesion,ms,mq2,mq6,mq135,llama,etiqueta,escenario,origen,riesgo_provisional,llama_detectada_provisional,fecha_pc
-peligro_02,5937,351,1941,726,3340,peligro,gas_dosis_alta,serial:COM7;reloj=pc,,,2026-11-23T19:52:24.618+00:00
-peligro_02,6636,354,2420,726,3341,peligro,gas_dosis_alta,serial:COM7;reloj=pc,,,2026-11-23T19:52:25.318+00:00
-peligro_02,7337,351,2485,723,3342,peligro,gas_dosis_alta,serial:COM7;reloj=pc,,,2026-11-23T19:52:26.019+00:00
-peligro_02,8038,352,2402,739,3346,peligro,gas_dosis_alta,serial:COM7;reloj=pc,,,2026-11-23T19:52:26.719+00:00
